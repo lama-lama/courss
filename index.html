@@ -24,14 +24,6 @@
         <!-- نموذج إدخال البيانات -->
         <form id="lessonForm" class="space-y-4">
             
-            <!-- مفتاح API -->
-            <div>
-                <label class="block font-semibold text-gray-700 mb-1">مفتاح Gemini API:</label>
-                <input type="password" id="apiKey" required placeholder="أدخل مفتاح Gemini API هنا" 
-                       class="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                <span class="text-xs text-gray-500">يمكنك الحصول على مفتاح مجاني من Google AI Studio</span>
-            </div>
-
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <!-- المستوى الدراسي -->
                 <div>
@@ -65,7 +57,7 @@
                            class="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                 </div>
 
-                <!-- رقم المذكر / الدرس -->
+                <!-- الميدان / المقطع -->
                 <div>
                     <label class="block font-semibold text-gray-700 mb-1">عنوان المقطع / الميدان:</label>
                     <input type="text" id="section" required placeholder="مثال: الأخلاق والمجتمع / الظواهر الكهربائية" 
@@ -123,7 +115,9 @@
         document.getElementById('lessonForm').addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const apiKey = document.getElementById('apiKey').value.trim();
+            // مفتاح API المدمج
+            const apiKey = "AQ.Ab8RN6LHDfUOssXW1TduPpyb0J70BtX9264nFvEoFV-wZwjNSg";
+
             const level = document.getElementById('level').value;
             const subject = document.getElementById('subject').value;
             const section = document.getElementById('section').value;
@@ -137,7 +131,6 @@
             loading.classList.remove('hidden');
             resultContainer.classList.add('hidden');
 
-            // إعداد الموجّه (Prompt) الموجه خصيصاً للمنهاج الجزائري
             const promptText = `
 أنت مستشار تربوي وخبير في مناهج وزارة التربية الوطنية الجزائرية.
 قم بإعداد مذكرة تربوية (بطاقة بيداغوجية) كاملة ومنظمة في جدول HTML مناسب للطباعة بناءً على المعطيات التالية:
@@ -152,41 +145,55 @@
 1. **الترويسة:** (المؤسسة، المادة، المستوى، الميدان، المورد المعرفي، الوسائل التعليمية، المركبات الكفاءة، تقويم التشخيص).
 2. **جدول سير الدرس (مراحل وضعية التعلم):**
    - **مراحل التعلم:** 
-     * وضعية الانطلاق (التقويم التشخيصي / إثارة الوضعية المشكلة الأمه أو الجزئية)
+     * وضعية الانطلاق (التقويم التشخيصي / إثارة الوضعية المشكلة الأم أو الجزئية)
      * بناء التعلمات (المهمات، الأنشطة، وتدوين الأثر الكتابي)
      * استثمار التعلمات / الإدماج والتقويم (تطبيق أو تمرين تقويمي)
    - **سير النشاط (مهام الأستاذ والتلميذ):** شرح خطوة بخطوة.
    - **معايير ومؤشرات التقويم.**
 
-ملاحظة مهمة: قم بصياغة المذكرة باللغة العربية الفصحى، واستخدم تنسيق جداول HTML أنيق وأنيق بدون وضع أوسمة markdown حول الكود (أعطني كود HTML جاهز للعرض مباشرة).
+ملاحظة مهمة: قم بصياغة المذكرة باللغة العربية الفصحى، واستخدم تنسيق جداول HTML أنيق بدون وضع أوسمة markdown حول الكود (أعطني كود HTML جاهز للعرض مباشرة).
             `;
 
-            try {
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: promptText }] }]
-                    })
-                });
+            // تحديث النماذج إلى الإصدارات الرسمية والحديثة
+            const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+            let success = false;
+            let lastError = '';
 
-                const data = await response.json();
-                
-                if (data.candidates && data.candidates[0].content.parts[0].text) {
-                    let content = data.candidates[0].content.parts[0].text;
-                    // تنظيف النص إذا أرجع الموديل علامات ```html
-                    content = content.replace(/```html/g, '').replace(/```/g, '');
-                    output.innerHTML = content;
-                    resultContainer.classList.remove('hidden');
-                } else {
-                    alert('حدث خطأ في استجابة الذكاء الاصطناعي، يرجى التأكد من مفتاح API.');
+            for (const modelName of modelsToTry) {
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: promptText }] }]
+                        })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok && data.candidates && data.candidates[0].content.parts[0].text) {
+                        let content = data.candidates[0].content.parts[0].text;
+                        content = content.replace(/```html/g, '').replace(/```/g, '');
+                        output.innerHTML = content;
+                        resultContainer.classList.remove('hidden');
+                        success = true;
+                        break;
+                    } else {
+                        lastError = data.error ? `[${data.error.code}]: ${data.error.message}` : 'خطأ غير معروف';
+                    }
+                } catch (err) {
+                    lastError = 'فشل الاتصال بالشبكة';
                 }
-            } catch (err) {
-                alert('فشل الاتصال بالخدمة. تأكد من صحة المفتاح والاتصال بالإنترنت.');
-                console.error(err);
-            } finally {
-                loading.classList.add('hidden');
             }
+
+            if (!success) {
+                output.innerHTML = `<div class="p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+                    <strong>⚠️ تعذر التوليد:</strong><br>${lastError}
+                </div>`;
+                resultContainer.classList.remove('hidden');
+            }
+
+            loading.classList.add('hidden');
         });
     </script>
 </body>
